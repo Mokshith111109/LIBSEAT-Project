@@ -1,0 +1,36 @@
+name: Build Android APK
+on:
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      API_URL: ${{ vars.LIBSEAT_API_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Prepare app
+        run: |
+          mkdir app && cd app
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          mkdir www
+          cp ../website/index.html ../website/app.js ../website/style.css www/
+          echo "window.LIBSEAT_API = \"$API_URL\";" > www/config.js
+          cat www/config.js
+          npx cap init LibSeat com.libseat.app --web-dir www
+          npx cap add android
+          sed -i 's#<application#<uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <application#' android/app/src/main/AndroidManifest.xml
+          npx cap sync android
+      - name: Build APK
+        run: cd app/android && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LibSeat-android-apk
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk
